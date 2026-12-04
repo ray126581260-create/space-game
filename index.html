@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>太空漫步大冒險</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <meta name="apple-mobile-web-app-title" content="太空漫步" />
+  <meta name="theme-color" content="#070b14" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      overscroll-behavior: none;
+      background-color: #070b14;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: env(safe-area-inset-top, 12px) 14px env(safe-area-inset-bottom, 16px) 14px;
+      touch-action: none;
+    }
+    .app-container {
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 6px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 1.1rem;
+      letter-spacing: 0.5px;
+    }
+    .zone-badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .right-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-family: "Courier New", monospace;
+      font-weight: bold;
+      font-size: 1.05rem;
+    }
+    .hi-score {
+      color: #94a3b8;
+    }
+    .mute-btn {
+      background: #1e293b;
+      border: 1px solid #334155;
+      color: #f8fafc;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      aspect-ratio: 800 / 320;
+      border-radius: 14px;
+      border: 2px solid #1e293b;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      background: #0b1120;
+      touch-action: none;
+      cursor: pointer;
+    }
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1.3fr;
+      gap: 12px;
+      margin-top: 4px;
+    }
+    .ctrl-btn {
+      padding: 16px 12px;
+      border: none;
+      border-radius: 14px;
+      font-size: 1.05rem;
+      font-weight: 800;
+      color: #fff;
+      cursor: pointer;
+      touch-action: none;
+      transition: transform 0.06s, filter 0.06s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+    }
+    .ctrl-btn small {
+      font-size: 0.72rem;
+      font-weight: normal;
+      opacity: 0.8;
+    }
+    .btn-slide {
+      background: linear-gradient(180deg, #475569, #334155);
+      box-shadow: 0 5px 0 #1e293b;
+    }
+    .btn-jump {
+      background: linear-gradient(180deg, #0ea5e9, #0284c7);
+      box-shadow: 0 5px 0 #0369a1;
+    }
+    .ctrl-btn:active, .ctrl-btn.active {
+      transform: translateY(4px);
+      box-shadow: 0 1px 0 #0f172a;
+      filter: brightness(1.1);
+    }
+    .tip {
+      text-align: center;
+      font-size: 0.78rem;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <div class="top-bar">
+      <div class="brand">
+        <span>👨‍🚀 太空漫步</span>
+        <span class="zone-badge" id="zoneBadge">月球基地</span>
+      </div>
+      <div class="right-stats">
+        <span class="hi-score">HI <span id="hiScore">00000</span></span>
+        <span id="score">00000</span>
+        <button class="mute-btn" id="muteBtn" aria-label="音效開關">🔊</button>
+      </div>
+    </div>
+
+    <canvas id="gameCanvas" width="800" height="320"></canvas>
+
+    <div class="controls">
+      <button class="ctrl-btn btn-slide" id="duckBtn">
+        <span>⬇️ 貼地滑行</span>
+        <small>空中可快速降落</small>
+      </button>
+      <button class="ctrl-btn btn-jump" id="jumpBtn">
+        <span>🚀 噴射跳躍</span>
+        <small>支援空中二段跳</small>
+      </button>
+    </div>
+
+    <div class="tip">電腦支援：空白鍵 / ↑ 二段跳 ｜ ↓ 滑行加速落地</div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+    const scoreEl = document.getElementById("score");
+    const hiScoreEl = document.getElementById("hiScore");
+    const zoneBadge = document.getElementById("zoneBadge");
+    const muteBtn = document.getElementById("muteBtn");
+    const jumpBtn = document.getElementById("jumpBtn");
+    const duckBtn = document.getElementById("duckBtn");
+
+    const GROUND_Y = 265;
+    const GRAVITY = 1950;
+    const JUMP_VELOCITY = -660;
+    const DOUBLE_JUMP_VELOCITY = -600;
+    const BASE_SPEED = 350;
+    const MAX_SPEED = 800;
+
+    const ZONES = [
+      { name: "月球基地", skyTop: "#090d1a", skyBot: "#172038", ground: "#94a3b8", crystal: "#38bdf8", planet: "#64748b" },
+      { name: "火星峽谷", skyTop: "#1a0a0d", skyBot: "#361518", ground: "#ea580c", crystal: "#facc15", planet: "#f97316" },
+      { name: "深空紫境", skyTop: "#120821", skyBot: "#281247", ground: "#c084fc", crystal: "#2dd4bf", planet: "#a855f7" }
+    ];
+
+    const ASTRO_BASE = [
+      "....######....",
+      "...########...",
+      "...##VVVVVV...",
+      "...##VVVVVV...",
+      "...########...",
+      "....##GG##....",
+      ".BB.######....",
+      ".BB########...",
+      ".BB######.##..",
+      ".BBGGGGGGG....",
+      "...#######....",
+      "....#####.....",
+      "....##.##....."
+    ];
+    const ASTRO_IDLE = [...ASTRO_BASE, "....#...#.....", "...GG...GG...."];
+    const ASTRO_RUN1 = [...ASTRO_BASE, "....#....#....", "...GG.....GG.."];
+    const ASTRO_RUN2 = [...ASTRO_BASE, "...#....#.....", "..GG....GG...."];
+
+    const ASTRO_DUCK_1 = [
+      "..........######..",
+      ".........########.",
+      ".........##VVVVVV.",
+      "..BB....#########.",
+      ".BBB.###########..",
+      ".BBBGGGG######.##.",
+      "..###########.....",
+      "....#######.......",
+      "...##....##.......",
+      "..GG.............."
+    ];
+    const ASTRO_DUCK_2 = [
+      "..........######..",
+      ".........########.",
+      ".........##VVVVVV.",
+      "..BB....#########.",
+      ".BBB.###########..",
+      ".BBBGGGG######.##.",
+      "..###########.....",
+      "....#######.......",
+      "...##....##.......",
+      "........GG........"
+    ];
+
+    const PALETTE = { "#": "#f8fafc", "V": "#38bdf8", "B": "#f97316", "G": "#94a3b8" };
+
+    let isMuted = false;
+    let audioCtx = null;
+
+    muteBtn.addEventListener("click", () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? "🔇" : "🔊";
+    });
+
+    function playSound(type) {
+      if (isMuted) return;
+      try {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContext) return;
+          audioCtx = new AudioContext();
+        }
+        if (audioCtx.state === "suspended") audioCtx.resume();
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === "jump") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(280, now);
+          osc.frequency.exponentialRampToValueAtTime(580, now + 0.09);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now);
+          osc.stop(now + 0.1);
+        } else if (type === "jetpack") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(660, now + 0.12);
+          gain.gain.setValueAtTime(0.06, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        } else if (type === "star") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1174, now + 0.05);
+          gain.gain.setValueAtTime(0.08, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          osc.start(now);
+          osc.stop(now + 0.14);
+        } else if (type === "gameover") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(200, now);
+          osc.frequency.exponentialRampToValueAtTime(55, now + 0.3);
+          gain.gain.setValueAtTime(0.09, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        }
+      } catch (e) {}
+    }
+
+    function vibrate(ms) {
+      try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {}
+    }
+
+    let highScore = 0;
+    try { highScore = parseInt(localStorage.getItem("space_runner_hi") || "0", 10); } catch (e) {}
+    hiScoreEl.textContent = String(highScore).padStart(5, "0");
+
+    let state = "waiting";
+    let gameOverTime = 0;
+    let speed = BASE_SPEED;
+    let score = 0;
+    let bonusScore = 0;
+    let animTimer = 0;
+    let nextSpawnDist = 320;
+    let currentZoneIdx = 0;
+
+    const astro = {
+      x: 72,
+      y: GROUND_Y - 45,
+      vy: 0,
+      jumpsUsed: 0,
+      isDucking: false,
+      get width() { return this.isDucking && this.jumpsUsed === 0 ? 54 : 42; },
+      get height() { return this.isDucking && this.jumpsUsed === 0 ? 30 : 45; }
+    };
+
+    let obstacles = [];
+    let collectibleStars = [];
+    let particles = [];
+    let planet = { x: 650, y: 78, r: 28 };
+
+    const bgStars = Array.from({ length: 45 }, () => ({
+      x: Math.random() * canvas.width,
+      y: Math.random() * (GROUND_Y - 25),
+      size: Math.random() < 0.7 ? 1.5 : 2.5,
+      speedFactor: 0.08 + Math.random() * 0.14,
+      twinkleOffset: Math.random() * Math.PI * 2
+    }));
+
+    const groundCraters = Array.from({ length: 24 }, () => ({
+      x: Math.random() * canvas.width,
+      y: GROUND_Y + 8 + Math.random() * 24,
+      w: 6 + Math.random() * 14
+    }));
+
+    function spawnJetpackParticles(count, spreadY) {
+      const colors = ["#f97316", "#facc15", "#38bdf8", "#ffffff"];
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: astro.x + 6 + Math.random() * 8,
+          y: astro.y + astro.height * 0.65 + (Math.random() - 0.5) * spreadY,
+          vx: -90 - Math.random() * 130,
+          vy: 70 + Math.random() * 140,
+          size: 3 + Math.random() * 4,
+          life: 0.25 + Math.random() * 0.2,
+          maxLife: 0.45,
+          color: colors[Math.floor(Math.random() * colors.length)]
+        });
+      }
+    }
+
+    function resetGame() {
+      state = "playing";
+      speed = BASE_SPEED;
+      score = 0;
+      bonusScore = 0;
+      obstacles = [];
+      collectibleStars = [];
+      particles = [];
+      nextSpawnDist = 340;
+      astro.y = GROUND_Y - 45;
+      astro.vy = 0;
+      astro.jumpsUsed = 0;
+      currentZoneIdx = 0;
+      zoneBadge.textContent = ZONES[0].name;
+      scoreEl.textContent = "00000";
+    }
+
+    function triggerJump() {
+      if (state === "waiting") {
+        resetGame();
+        astro.vy = JUMP_VELOCITY;
+        astro.jumpsUsed = 1;
+        playSound("jump");
+        spawnJetpackParticles(6, 6);
+        vibrate(15);
+        return;
+      }
+      if (state === "gameover") {
+        if (performance.now() - gameOverTime > 320) resetGame();
+        return;
+      }
+      if (astro.jumpsUsed < 2) {
+        if (astro.jumpsUsed === 0) {
+          astro.vy = JUMP_VELOCITY;
+          playSound("jump");
+          spawnJetpackParticles(6, 6);
+        } else {
+          astro.vy = DOUBLE_JUMP_VELOCITY;
+          playSound("jetpack");
+          spawnJetpackParticles(12, 10);
+        }
+        astro.jumpsUsed++;
+        vibrate(15);
+      }
+    }
+
+    function setDuck(active) {
+      astro.isDucking = active;
+      duckBtn.classList.toggle("active", active);
+      if (state === "playing" && astro.jumpsUsed === 0) {
+        astro.y = GROUND_Y - astro.height;
+      }
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (e.code === "Space" || e.code === "ArrowUp" || e.code === "KeyW") {
+        e.preventDefault();
+        if (!e.repeat) triggerJump();
+      } else if (e.code === "ArrowDown" || e.code === "KeyS") {
+        e.preventDefault();
+        setDuck(true);
+      }
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowDown" || e.code === "KeyS") setDuck(false);
+    });
+
+    canvas.addEventListener("pointerdown", (e) => { e.preventDefault(); triggerJump(); });
+    jumpBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); jumpBtn.classList.add("active"); triggerJump(); });
+    jumpBtn.addEventListener("pointerup", () => jumpBtn.classList.remove("active"));
+    jumpBtn.addEventListener("pointercancel", () => jumpBtn.classList.remove("active"));
+
+    duckBtn.addEventListener("pointerdown", (e) => { e.preventDefault(); setDuck(true); });
+    duckBtn.addEventListener("pointerup", () => setDuck(false));
+    duckBtn.addEventListener("pointerleave", () => setDuck(false));
+    duckBtn.addEventListener("pointercancel", () => setDuck(false));
+
+    function spawnObstacle() {
+      const totalScore = Math.floor(score + bonusScore);
+      const canSpawnUFO = totalScore >= 150;
+      const roll = Math.random();
+
+      if (canSpawnUFO && roll < 0.32) {
+        const heights = [GROUND_Y - 30, GROUND_Y - 58, GROUND_Y - 102];
+        const y = heights[Math.floor(Math.random() * heights.length)];
+        obstacles.push({ type: "ufo", x: canvas.width + 20, y: y, w: 44, h: 24 });
+      } else {
+        const variants = [
+          { w: 22, h: 38, count: 1 },
+          { w: 28, h: 48, count: 1 },
+          { w: 42, h: 42, count: 2 },
+          { w: 56, h: 46, count: 3 }
+        ];
+        const v = variants[Math.floor(Math.random() * variants.length)];
+        obstacles.push({ type: "crystal", x: canvas.width + 20, y: GROUND_Y - v.h, w: v.w, h: v.h, count: v.count });
+
+        if (Math.random() < 0.45) {
+          collectibleStars.push({ x: canvas.width + 20 + v.w / 2, y: GROUND_Y - v.h - 62, r: 10 });
+        }
+      }
+
+      const minGap = speed * 0.76 + 135;
+      const maxGap = speed * 1.2 + 250;
+      nextSpawnDist = minGap + Math.random() * (maxGap - minGap);
+    }
+
+    function update(dt) {
+      animTimer += dt;
+      if (state !== "playing") return;
+
+      const totalScore = Math.floor(score + bonusScore);
+      speed = Math.min(MAX_SPEED, BASE_SPEED + totalScore * 0.24);
+      score += speed * dt * 0.03;
+
+      const displayScore = Math.floor(score + bonusScore);
+      scoreEl.textContent = String(displayScore).padStart(5, "0");
+
+      const newZoneIdx = Math.floor(displayScore / 500) % ZONES.length;
+      if (newZoneIdx !== currentZoneIdx) {
+        currentZoneIdx = newZoneIdx;
+        zoneBadge.textContent = ZONES[currentZoneIdx].name;
+      }
+
+      if (astro.jumpsUsed > 0) {
+        const fastFall = astro.isDucking ? GRAVITY * 2.2 : 0;
+        astro.vy += (GRAVITY + fastFall) * dt;
+        astro.y += astro.vy * dt;
+
+        const floorY = GROUND_Y - astro.height;
+        if (astro.y >= floorY) {
+          astro.y = floorY;
+          astro.vy = 0;
+          astro.jumpsUsed = 0;
+        }
+      } else {
+        astro.y = GROUND_Y - astro.height;
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      bgStars.forEach((s) => {
+        s.x -= speed * s.speedFactor * dt;
+        if (s.x < 0) s.x = canvas.width;
+      });
+
+      planet.x -= speed * 0.04 * dt;
+      if (planet.x + planet.r * 2 < 0) planet.x = canvas.width + 80;
+
+      groundCraters.forEach((c) => {
+        c.x -= speed * dt;
+        if (c.x + c.w < 0) {
+          c.x = canvas.width + Math.random() * 40;
+          c.y = GROUND_Y + 8 + Math.random() * 24;
+        }
+      });
+
+      nextSpawnDist -= speed * dt;
+      if (nextSpawnDist <= 0) spawnObstacle();
+
+      const astroBox = { x: astro.x + 8, y: astro.y + 4, w: astro.width - 16, h: astro.height - 8 };
+
+      for (let i = collectibleStars.length - 1; i >= 0; i--) {
+        const st = collectibleStars[i];
+        st.x -= speed * dt;
+        if (st.x < -20) { collectibleStars.splice(i, 1); continue; }
+        if (
+          astroBox.x < st.x + st.r && astroBox.x + astroBox.w > st.x - st.r &&
+          astroBox.y < st.y + st.r && astroBox.y + astroBox.h > st.y - st.r
+        ) {
+          bonusScore += 25;
+          playSound("star");
+          collectibleStars.splice(i, 1);
+        }
+      }
+
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const ob = obstacles[i];
+        const obSpeed = ob.type === "ufo" ? speed * 1.1 : speed;
+        ob.x -= obSpeed * dt;
+        if (ob.x + ob.w < -40) { obstacles.splice(i, 1); continue; }
+
+        const obBox = { x: ob.x + 5, y: ob.y + 5, w: ob.w - 10, h: ob.h - 10 };
+        if (
+          astroBox.x < obBox.x + obBox.w && astroBox.x + astroBox.w > obBox.x &&
+          astroBox.y < obBox.y + obBox.h && astroBox.y + astroBox.h > obBox.y
+        ) {
+          state = "gameover";
+          gameOverTime = performance.now();
+          playSound("gameover");
+          vibrate(60);
+
+          const finalScore = Math.floor(score + bonusScore);
+          if (finalScore > highScore) {
+            highScore = finalScore;
+            hiScoreEl.textContent = String(highScore).padStart(5, "0");
+            try { localStorage.setItem("space_runner_hi", String(highScore)); } catch (e) {}
+          }
+        }
+      }
+    }
+
+    function drawAstro(grid, x, y, pixelSize) {
+      for (let r = 0; r < grid.length; r++) {
+        const row = grid[r];
+        for (let c = 0; c < row.length; c++) {
+          const ch = row[c];
+          if (PALETTE[ch]) {
+            ctx.fillStyle = PALETTE[ch];
+            ctx.fillRect(x + c * pixelSize, y + r * pixelSize, pixelSize, pixelSize);
+          }
+        }
+      }
+    }
+
+    function drawCrystal(ob, color) {
+      const count = ob.count;
+      const singleW = ob.w / count;
+      for (let i = 0; i < count; i++) {
+        const cx = ob.x + i * singleW;
+        const h = i % 2 === 1 ? ob.h * 0.78 : ob.h;
+        const cy = GROUND_Y - h;
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(cx + singleW * 0.5, cy);
+        ctx.lineTo(cx + singleW - 2, cy + h * 0.35);
+        ctx.lineTo(cx + singleW - 4, GROUND_Y);
+        ctx.lineTo(cx + 4, GROUND_Y);
+        ctx.lineTo(cx + 2, cy + h * 0.35);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = "rgba(255,255,255,0.35)";
+        ctx.beginPath();
+        ctx.moveTo(cx + singleW * 0.5, cy);
+        ctx.lineTo(cx + singleW * 0.5, GROUND_Y);
+        ctx.lineTo(cx + 4, GROUND_Y);
+        ctx.lineTo(cx + 2, cy + h * 0.35);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawUFO(ob) {
+      const x = ob.x, y = ob.y;
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath();
+      ctx.arc(x + 22, y + 12, 10, Math.PI, 0);
+      ctx.fill();
+      ctx.fillStyle = "#cbd5e1";
+      ctx.beginPath();
+      ctx.ellipse(x + 22, y + 15, 22, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const blink = Math.floor(animTimer * 6) % 2 === 0;
+      ctx.fillStyle = blink ? "#f43f5e" : "#facc15";
+      ctx.fillRect(x + 10, y + 14, 4, 3);
+      ctx.fillRect(x + 20, y + 15, 4, 3);
+      ctx.fillRect(x + 30, y + 14, 4, 3);
+    }
+
+    function drawCollectibleStar(st) {
+      const pulse = 1 + Math.sin(animTimer * 8) * 0.15;
+      const r = st.r * pulse;
+      ctx.save();
+      ctx.translate(st.x, st.y);
+      ctx.fillStyle = "#facc15";
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.32, -r * 0.32);
+      ctx.lineTo(r, 0);
+      ctx.lineTo(r * 0.32, r * 0.32);
+      ctx.lineTo(0, r);
+      ctx.lineTo(-r * 0.32, r * 0.32);
+      ctx.lineTo(-r, 0);
+      ctx.lineTo(-r * 0.32, -r * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function draw() {
+      const zone = ZONES[currentZoneIdx];
+      const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+      grad.addColorStop(0, zone.skyTop);
+      grad.addColorStop(1, zone.skyBot);
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, GROUND_Y);
+
+      ctx.fillStyle = "#0f172a";
+      ctx.fillRect(0, GROUND_Y, canvas.width, canvas.height - GROUND_Y);
+
+      bgStars.forEach((s) => {
+        const alpha = 0.4 + 0.6 * Math.abs(Math.sin(animTimer * 2 + s.twinkleOffset));
+        ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+        ctx.fillRect(s.x, s.y, s.size, s.size);
+      });
+
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = zone.planet;
+      ctx.beginPath();
+      ctx.arc(planet.x, planet.y, planet.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(planet.x, planet.y, planet.r * 1.7, planet.r * 0.35, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = zone.ground;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(0, GROUND_Y);
+      ctx.lineTo(canvas.width, GROUND_Y);
+      ctx.stroke();
+
+      ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+      groundCraters.forEach((c) => ctx.fillRect(c.x, c.y, c.w, 3));
+
+      particles.forEach((p) => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      });
+      ctx.globalAlpha = 1;
+
+      collectibleStars.forEach(drawCollectibleStar);
+      obstacles.forEach((ob) => {
+        if (ob.type === "crystal") drawCrystal(ob, zone.crystal);
+        else drawUFO(ob);
+      });
+
+      let sprite = ASTRO_IDLE;
+      if (state === "playing") {
+        const frame = Math.floor(animTimer * 12) % 2;
+        if (astro.isDucking && astro.jumpsUsed === 0) sprite = frame === 0 ? ASTRO_DUCK_1 : ASTRO_DUCK_2;
+        else if (astro.jumpsUsed === 0) sprite = frame === 0 ? ASTRO_RUN1 : ASTRO_RUN2;
+      } else if (state === "gameover" && astro.isDucking) {
+        sprite = ASTRO_DUCK_1;
+      }
+      drawAstro(sprite, astro.x, astro.y, 3);
+
+      ctx.textAlign = "center";
+      if (state === "waiting") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.fillRect(canvas.width / 2 - 190, 112, 380, 56);
+        ctx.fillStyle = "#f8fafc";
+        ctx.font = "bold 20px sans-serif";
+        ctx.fillText("點擊畫面 或 按空白鍵 開始太空探險", canvas.width / 2, 146);
+      } else if (state === "gameover") {
+        ctx.fillStyle = "rgba(15, 23, 42, 0.8)";
+        ctx.fillRect(canvas.width / 2 - 170, 96, 340, 92);
+        ctx.fillStyle = "#f43f5e";
+        ctx.font = "bold 28px sans-serif";
+        ctx.fillText("任務失敗 GAME OVER", canvas.width / 2, 134);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "16px sans-serif";
+        ctx.fillText("點擊畫面或跳躍鍵 再試一次", canvas.width / 2, 168);
+      }
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
